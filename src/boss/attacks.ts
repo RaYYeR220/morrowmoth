@@ -79,7 +79,7 @@ export class Attacks {
 
   constructor(private hooks: AttackHooks) {
     for (let i = 0; i < 6; i++) {
-      const d = decal(TEX.ring, VIOLET, 2.2)
+      const d = decal(TEX.ring, VIOLET, 1.3)
       const pillar = engine.addEntity()
       Transform.create(pillar, { position: HIDDEN, scale: Vector3.create(1, 1, 1) })
       MeshRenderer.setCylinder(pillar, 1, 0.55)

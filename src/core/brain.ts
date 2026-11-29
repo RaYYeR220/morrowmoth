@@ -44,6 +44,8 @@ export type World = {
   player: V3
   swarmActive: boolean
   beamOn: boolean
+  /** onboarding grace: circle without attacking */
+  calm?: boolean
   rand: () => number
 }
 
@@ -178,6 +180,7 @@ export class MothBrain {
     const lamp = this.bestLight(w)
     if (lamp) return this.headTo(lamp)
 
+    if (w.calm) return
     this.nextAttack -= dt
     if (this.nextAttack <= 0) this.startAttack(w)
   }

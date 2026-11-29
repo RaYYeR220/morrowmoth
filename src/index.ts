@@ -1,5 +1,6 @@
 import './shared/net'
 import { isServer } from '@dcl/sdk/network'
+import { initClient } from './game/client'
 
 export async function main() {
   if (isServer()) {
@@ -7,6 +8,5 @@ export async function main() {
     initServer()
     return
   }
-  const { initClient } = await import('./game/client')
   initClient()
 }

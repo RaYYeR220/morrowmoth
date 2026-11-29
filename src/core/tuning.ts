@@ -29,7 +29,7 @@ export const PLAYER = {
   aimAssistDeg: 7,
   aimAssistRadius: 4.5,
   igniteHold: [0.7, 1.1, 0] as const, // per phase (P3 lanterns are dead)
-  lighthouseHold: 2.4,
+  lighthouseHold: 2.0,
   interactRange: 3.2,
   knockback: 16
 } as const

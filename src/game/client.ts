@@ -1,6 +1,7 @@
 import { engine, inputSystem, InputAction, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { isStateSyncronized } from '@dcl/sdk/network'
+import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { triggerEmote } from '~system/RestrictedActions'
 import { dawnProgress, formatClock, formatRun, Phase } from '../core/clock'
 import { MothBrain, LightInfo, BrainEvent } from '../core/brain'
@@ -20,6 +21,8 @@ import { buildWorld, setNight, setPhaseMood, playDawn, resetSky } from '../world
 import { WorldHandles } from '../world/api'
 import { initBoard, boardRows, serverAlive } from './board'
 import { room } from '../shared/net'
+import { getRealm } from '~system/Runtime'
+import { executeTask } from '@dcl/sdk/ecs'
 
 // The game loop: wires the run, the moth's brain, its rig, the attacks, the player and the world.
 
@@ -48,9 +51,8 @@ let firstHit = false
 let introT = 0
 let dawnT = 0
 let waitT = 0
-let wantStartMsg = false
-let wantWinMsg = false
-let winDeaths = 0
+type Outgoing = { k: 'runStart' } | { k: 'runPhase'; phase: number } | { k: 'runDied' } | { k: 'runWon' }
+const outbox: Outgoing[] = []
 let replay = false
 let resultLine = ''
 let flapSfxT = 0
@@ -91,7 +93,8 @@ export function initClient() {
   rig.setSunGlow(0)
   rig.setVisible(false)
 
-  room.onMessage('runResult', (d) => {
+  room.onMessage('runResult', (d, ctx) => {
+    if (ctx && ctx.from !== AUTH_SERVER_PEER_ID) return
     if (!d.accepted) {
       resultLine = ''
       return
@@ -100,6 +103,32 @@ export function initClient() {
   })
 
   engine.addSystem(loop)
+  executeTask(async () => {
+    const r = await getRealm({})
+    qa = !!r.realmInfo?.isPreview
+  })
+}
+
+// ---------------------------------------------------------------- preview-only QA keys
+// 1: walk to the next unlit lantern · 2: +60 min · 3: lighthouse door · 4: refill embers
+
+let qa = false
+function qaStep() {
+  const k = (a: InputAction) => inputSystem.isTriggered(a, PointerEventType.PET_DOWN)
+  if (k(InputAction.IA_ACTION_3)) {
+    const i = lit.findIndex((x, j) => !x && !dead[j])
+    if (i >= 0) {
+      const b = world.lanterns[i].base
+      player.respawnAt({ x: b.x + (C.x - b.x) * 0.15, y: 0.2, z: b.z + (C.z - b.z) * 0.15 }, { x: b.x, y: 2, z: b.z })
+    }
+  }
+  if (k(InputAction.IA_ACTION_4)) for (let i = 0; i < 6; i++) if (run.mode === 'fight') handle(run.hitBoss())
+  if (k(InputAction.IA_ACTION_5)) player.respawnAt({ x: world.lighthouse.door.x, y: 0.2, z: world.lighthouse.door.z - 2.5 }, world.lighthouse.door)
+  if (k(InputAction.IA_ACTION_6)) {
+    run.embers = PLAYER.embers
+    ui.embers = run.embers
+  }
+  ui.qa = `${run.mode} · ${brain.state} · ${brain.exposed ? 'EXPOSED' : ''} · t=${run.time.toFixed(0)}s · deaths ${run.deaths} · E=${player.holdingE ? 1 : 0} hold=${holdT.toFixed(2)} tgt=${holdTarget}`
 }
 
 // ---------------------------------------------------------------- main loop
@@ -193,7 +222,8 @@ function introStep(dt: number) {
     player.lockPointer()
     ui.show = true
     music('m_p1', 2)
-    wantStartMsg = true
+    outbox.length = 0
+    outbox.push({ k: 'runStart' })
   }
 }
 
@@ -209,9 +239,11 @@ function fightStep(dt: number) {
     player: player.pos,
     swarmActive: attacks.swarmActive,
     beamOn,
+    calm: phase === 1 && !firstLanternLit && run.time < 30,
     rand
   })
   for (const ev of events) onBrain(ev)
+  if (qa) qaStep()
   rig.update(dt, brain)
   attacks.huntMark(brain.huntMark, brain.state === 'huntLock')
   attacks.update(dt)
@@ -470,6 +502,7 @@ function handle(evs: RunEvent[]) {
 
 function enterPhase(p: Phase) {
   ui.phase = p
+  outbox.push({ k: 'runPhase', phase: p })
   brain.transition()
   attacks.clear()
   setPhaseMood(p)
@@ -490,6 +523,7 @@ function enterPhase(p: Phase) {
 }
 
 function onDeath() {
+  outbox.push({ k: 'runDied' })
   ui.over = 0
   ui.show = false
   player.inputEnabled = false
@@ -543,8 +577,7 @@ function onDawn() {
   flares.clear()
   brain.die()
   beamOn = false
-  winDeaths = run.deaths
-  wantWinMsg = true
+  outbox.push({ k: 'runWon' })
   music('', 0.6)
   sfx('sunburst')
   ui.winTime = `${formatRun(run.time)}`
@@ -625,13 +658,10 @@ function fadeUi(dt: number) {
 }
 
 function netSync() {
-  if (!isStateSyncronized() || !serverAlive()) return
-  if (wantStartMsg) {
-    wantStartMsg = false
-    room.send('runStart', { v: 1 })
+  if (!outbox.length || !isStateSyncronized() || !serverAlive()) return
+  for (const m of outbox) {
+    if (m.k === 'runPhase') room.send('runPhase', { phase: m.phase })
+    else room.send(m.k, { v: 1 })
   }
-  if (wantWinMsg) {
-    wantWinMsg = false
-    room.send('runWon', { deaths: winDeaths })
-  }
+  outbox.length = 0
 }

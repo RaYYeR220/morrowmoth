@@ -3,14 +3,16 @@ import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { Storage } from '@dcl/sdk/server'
 import { ARENA } from '../core/tuning'
-import { Board, BOARD_SIZE, Heartbeat, MAX_RUN_DS, MIN_RUN_DS, room } from '../shared/net'
+import { Board, BOARD_SIZE, Heartbeat, MAX_RUN_DS, MIN_LEG_MS, MIN_RUN_DS, room } from '../shared/net'
 
-// The leaderboard keeper. Clients only say "I started" and "I saw dawn";
-// the server keeps the clock, checks the player is really on the island, and owns the board.
+// The leaderboard keeper. Clients only report checkpoints (started, reached II, reached III, died, saw dawn);
+// the server keeps the clock, enforces plausible gaps between checkpoints, counts deaths itself,
+// checks the player is really on the island, and owns the board.
 
 type Row = { name: string; time: number; deaths: number; who: string }
 
-const starts = new Map<string, number>()
+type RunRec = { start: number; legs: number[]; deaths: number }
+const runsLive = new Map<string, RunRec>()
 const lastWin = new Map<string, number>()
 let rows: Row[] = []
 let runs = 0
@@ -48,14 +50,36 @@ export function initServer() {
   room.onMessage('runStart', (_d, ctx) => {
     try {
       if (!ctx) return
-      starts.set(ctx.from.toLowerCase(), Date.now())
+      runsLive.set(ctx.from.toLowerCase(), { start: Date.now(), legs: [], deaths: 0 })
     } catch (e) {
       log('runStart failed', e)
     }
   })
 
-  room.onMessage('runWon', (d, ctx) => {
-    void handleWin(d.deaths, ctx?.from).catch((e) => log('runWon failed', e))
+  room.onMessage('runPhase', (d, ctx) => {
+    try {
+      if (!ctx) return
+      const r = runsLive.get(ctx.from.toLowerCase())
+      // checkpoints must arrive in order: phase 2 is leg 0, phase 3 is leg 1
+      if (!r || d.phase !== r.legs.length + 2) return
+      r.legs.push(Date.now())
+    } catch (e) {
+      log('runPhase failed', e)
+    }
+  })
+
+  room.onMessage('runDied', (_d, ctx) => {
+    try {
+      if (!ctx) return
+      const r = runsLive.get(ctx.from.toLowerCase())
+      if (r) r.deaths = Math.min(99, r.deaths + 1)
+    } catch (e) {
+      log('runDied failed', e)
+    }
+  })
+
+  room.onMessage('runWon', (_d, ctx) => {
+    void handleWin(ctx?.from).catch((e) => log('runWon failed', e))
   })
 }
 
@@ -87,23 +111,38 @@ function playerEntity(address: string): Entity | null {
   return null
 }
 
-async function handleWin(deathsRaw: number, fromRaw?: string) {
+/** each leg (start → II → III → dawn) must take at least a plausible real time */
+function plausible(r: RunRec, now: number): boolean {
+  if (r.legs.length !== 2) return false
+  const marks = [r.start, r.legs[0], r.legs[1], now]
+  for (let i = 0; i < 3; i++) if (marks[i + 1] - marks[i] < MIN_LEG_MS[i]) return false
+  return true
+}
+
+async function handleWin(fromRaw?: string) {
   if (!fromRaw) return
   const from = fromRaw.toLowerCase()
   const now = Date.now()
-  const started = starts.get(from)
+  const rec = runsLive.get(from)
   const reply = (accepted: boolean, time = 0, best = 0, rank = 0) =>
     room.send('runResult', { accepted, time, best, rank }, { to: [fromRaw] })
 
-  if (!started) return reply(false)
+  if (!rec) return reply(false)
   if (now - (lastWin.get(from) ?? 0) < 60_000) return reply(false)
-  const ds = Math.round((now - started) / 100)
-  if (ds < MIN_RUN_DS || ds > MAX_RUN_DS) {
-    log('rejected run', from, ds)
+  const ds = Math.round((now - rec.start) / 100)
+  if (ds < MIN_RUN_DS || ds > MAX_RUN_DS || !plausible(rec, now)) {
+    log('rejected run', from, ds, rec.legs.length)
+    runsLive.delete(from)
     return reply(false, ds)
   }
+  // fail closed when the winner isn't in the scene at all
   const pe = playerEntity(from)
-  const tr = pe !== null ? Transform.getOrNull(pe) : null
+  if (pe === null) {
+    log('rejected run: winner not in scene', from)
+    return reply(false, ds)
+  }
+  // a player listed without a transform is a known server-side gap (logged, not treated as cheating)
+  const tr = Transform.getOrNull(pe)
   if (tr) {
     const d = Math.hypot(tr.position.x - ARENA.center.x, tr.position.z - ARENA.center.z)
     if (d > ARENA.radius + 12) {
@@ -111,14 +150,14 @@ async function handleWin(deathsRaw: number, fromRaw?: string) {
       return reply(false, ds)
     }
   } else {
-    log('no transform for winner (accepted)', from)
+    log('no transform for winner; position not checked', from)
   }
-  starts.delete(from)
+  runsLive.delete(from)
   lastWin.set(from, now)
   runs++
 
-  const deaths = Math.max(0, Math.min(99, deathsRaw | 0))
-  const rawName = (pe !== null ? AvatarBase.getOrNull(pe)?.name : '') || 'Guest'
+  const deaths = rec.deaths
+  const rawName = AvatarBase.getOrNull(pe)?.name || 'Guest'
   const name = rawName.replace(/[^\w .\-#]/g, '').slice(0, 18) || 'Guest'
 
   // personal best

@@ -31,7 +31,8 @@ export const ui = {
   winBoardTitle: '',
   controls: 0, // controls card opacity
   banner: '', // phase banner text
-  bannerA: 0
+  bannerA: 0,
+  qa: '' // preview-only debug line
 }
 
 const ink = (a: number) => Color4.create(0.043, 0.051, 0.102, a)
@@ -178,6 +179,7 @@ function Hud() {
       <Card a={ui.title} big="MORROWMOTH" sub={ui.titleSub} foot="E  skip" />
       <Card a={ui.over} big="GAME OVER" sub="The night goes on." foot={ui.overLine} />
       <Card a={ui.win} big="MORNING" size={120} sub={ui.winLine} extraTitle={ui.winBoardTitle} extra={ui.winBoard} foot="E  play again" />
+      {ui.qa ? <Label value={ui.qa} fontSize={14} color={cream(0.7)} font="monospace" textWrap="nowrap" uiTransform={{ positionType: 'absolute', position: { top: 130, left: 60 }, width: 900, height: 24 }} textAlign="middle-left" /> : null}
       {ui.white > 0.01 ? <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }} uiBackground={{ color: Color4.create(1, 0.96, 0.88, ui.white) }} /> : null}
     </UiEntity>
   )
