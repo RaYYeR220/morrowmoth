@@ -1,0 +1,7 @@
+node_modules/
+bin/
+*.crdt
+.env
+.env.*
+.DS_Store
+*.log

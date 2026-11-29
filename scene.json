@@ -1,0 +1,100 @@
+{
+  "ecs7": true,
+  "runtimeVersion": "7",
+  "display": {
+    "title": "MORROWMOTH",
+    "description": "A colossal moth swallowed the sun. It goes to the light. Lure it, burn it, bring the morning back. A five-minute boss fight.",
+    "navmapThumbnail": "images/scene-thumbnail.png",
+    "favicon": "favicon_asset"
+  },
+  "owner": "",
+  "contact": {
+    "name": "Morrowmoth",
+    "email": ""
+  },
+  "main": "bin/index.js",
+  "tags": [
+    "game"
+  ],
+  "scene": {
+    "parcels": [
+      "0,0",
+      "0,1",
+      "0,2",
+      "0,3",
+      "0,4",
+      "0,5",
+      "1,0",
+      "1,1",
+      "1,2",
+      "1,3",
+      "1,4",
+      "1,5",
+      "2,0",
+      "2,1",
+      "2,2",
+      "2,3",
+      "2,4",
+      "2,5",
+      "3,0",
+      "3,1",
+      "3,2",
+      "3,3",
+      "3,4",
+      "3,5",
+      "4,0",
+      "4,1",
+      "4,2",
+      "4,3",
+      "4,4",
+      "4,5",
+      "5,0",
+      "5,1",
+      "5,2",
+      "5,3",
+      "5,4",
+      "5,5"
+    ],
+    "base": "0,0"
+  },
+  "spawnPoints": [
+    {
+      "name": "shore",
+      "default": true,
+      "position": {
+        "x": [
+          47,
+          49
+        ],
+        "y": [
+          0.2,
+          0.2
+        ],
+        "z": [
+          30,
+          31
+        ]
+      },
+      "cameraTarget": {
+        "x": 48,
+        "y": 6,
+        "z": 52
+      }
+    }
+  ],
+  "featureToggles": {
+    "voiceChat": "disabled",
+    "portableExperiences": "enabled"
+  },
+  "authoritativeMultiplayer": true,
+  "worldConfiguration": {
+    "name": "morrowmoth.dcl.eth",
+    "skyboxConfig": {
+      "fixedTime": 1800
+    },
+    "miniMapConfig": {
+      "visible": true
+    }
+  },
+  "landscapeTerrain": false
+}
