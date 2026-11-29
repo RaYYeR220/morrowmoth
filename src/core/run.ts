@@ -20,7 +20,7 @@ export class Run {
   embers: number = PLAYER.embers
   deaths = 0
   hits = 0
-  /** seconds of real play (intro and cinematics excluded) */
+  /** seconds since the fight began (intro and the dawn cinematic excluded) */
   time = 0
   private invuln = 0
   private modeT = 0
@@ -53,7 +53,8 @@ export class Run {
   tick(dt: number): RunEvent[] {
     this.modeT += dt
     if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt)
-    if (this.mode === 'fight' || this.mode === 'transition') this.time += dt
+    // wall-clock of the attempt, deaths included (matches the server's clock)
+    if (this.mode === 'fight' || this.mode === 'transition' || this.mode === 'gameover') this.time += dt
     return []
   }
 

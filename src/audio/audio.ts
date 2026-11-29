@@ -38,6 +38,9 @@ export const CLIPS: Record<string, { src: string; vol: number; global?: boolean 
 const POOL = 10
 const pool: Entity[] = []
 let next = 0
+// wingbeats fire several times a second: keep them out of the shared pool so they never cut other cues
+const wingPool: Entity[] = []
+let wingNext = 0
 let musicA: Entity
 let musicB: Entity
 let current: Entity | null = null
@@ -51,6 +54,11 @@ export function initAudio() {
     Transform.create(e, { position: Vector3.create(48, 2, 48) })
     pool.push(e)
   }
+  for (let i = 0; i < 2; i++) {
+    const e = engine.addEntity()
+    Transform.create(e, { position: Vector3.create(48, 2, 48) })
+    wingPool.push(e)
+  }
   musicA = engine.addEntity()
   Transform.create(musicA, { position: Vector3.create(48, 2, 48) })
   musicB = engine.addEntity()
@@ -61,8 +69,14 @@ export function initAudio() {
 export function sfx(name: string, at?: Vector3, volScale = 1, pitch = 1) {
   const c = CLIPS[name]
   if (!c || muted) return
-  const e = pool[next]
-  next = (next + 1) % POOL
+  let e: Entity
+  if (name === 'wingbeat') {
+    e = wingPool[wingNext]
+    wingNext = (wingNext + 1) % wingPool.length
+  } else {
+    e = pool[next]
+    next = (next + 1) % POOL
+  }
   const t = Transform.getMutable(e)
   if (at) t.position = Vector3.create(at.x, at.y + 0.5, at.z)
   AudioSource.createOrReplace(e, { audioClipUrl: c.src, playing: true, loop: false, volume: c.vol * volScale, pitch, global: !!c.global || !at })

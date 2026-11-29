@@ -3,7 +3,7 @@ import { applyHit, formatClock, phaseOf, skySecondsFor } from '../src/core/clock
 import { Run } from '../src/core/run'
 import { MothBrain, World, LightInfo, BrainEvent } from '../src/core/brain'
 import { ARENA, CLOCK, MOTH, PLAYER } from '../src/core/tuning'
-import { rng, v3 } from '../src/core/vec'
+import { angleDiffDeg, rng, v3, wrapDeg } from '../src/core/vec'
 
 const C = ARENA.center
 
@@ -65,6 +65,35 @@ describe('night clock', () => {
       if (run.mode === 'transition') run.endTransition()
     }
     expect(hits).toBe(CLOCK.dawnMinutes / CLOCK.minutesPerHit)
+  })
+})
+
+describe('angles', () => {
+  it('shortest difference works for any winding', () => {
+    expect(angleDiffDeg(800, 80)).toBeCloseTo(0, 5)
+    expect(angleDiffDeg(-700, 30)).toBeCloseTo(10, 5)
+    expect(angleDiffDeg(170, -170)).toBeCloseTo(20, 5)
+    expect(Math.abs(angleDiffDeg(10, 1000))).toBeLessThanOrEqual(180)
+  })
+  it('wraps into (-180, 180]', () => {
+    for (const a of [-900, -181, -180, 0, 179, 180, 181, 725]) {
+      const w = wrapDeg(a)
+      expect(w).toBeGreaterThanOrEqual(-180)
+      expect(w).toBeLessThan(180.0001)
+    }
+  })
+  it('the moth never pirouettes while circling for minutes', () => {
+    const b = new MothBrain()
+    b.reset(1)
+    const w = world({ phase: 1, calm: true })
+    let prev = b.yaw
+    let worst = 0
+    for (let i = 0; i < 30 * 180; i++) {
+      b.step(1 / 30, w)
+      worst = Math.max(worst, Math.abs(angleDiffDeg(prev, b.yaw)))
+      prev = b.yaw
+    }
+    expect(worst).toBeLessThan(20)
   })
 })
 

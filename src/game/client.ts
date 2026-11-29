@@ -68,7 +68,7 @@ const decoyBuf: Vector3[] = []
 
 export function initClient() {
   initAudio()
-  initBursts(3)
+  initBursts(4)
   initCine()
   world = buildWorld()
   rig = new MothRig()
@@ -99,6 +99,8 @@ export function initClient() {
       resultLine = ''
       return
     }
+    // show the server's own clock so the time and the best always agree
+    ui.winTime = formatRun(d.time / 10)
     resultLine = d.rank > 0 ? `#${d.rank} on the island   ·   best ${formatRun(d.best / 10)}` : `best ${formatRun(d.best / 10)}`
   })
 
@@ -164,7 +166,7 @@ function loop(dt: number) {
       ui.winLine = resultLine ? `${ui.winTime}   ·   ${resultLine}` : ui.winTime
       const rows = boardRows()
       ui.winBoardTitle = rows.length ? 'FASTEST DAWNS' : serverAlive() ? '' : 'the board is waking up…'
-      ui.winBoard = rows.slice(0, 5)
+      if (ui.winBoard.length !== Math.min(5, rows.length) || ui.winBoard[0] !== rows[0]) ui.winBoard = rows.slice(0, 5)
       if (inputSystem.isTriggered(InputAction.IA_PRIMARY, PointerEventType.PET_DOWN)) restart()
       break
   }
@@ -173,6 +175,8 @@ function loop(dt: number) {
 // ---------------------------------------------------------------- intro
 
 function startIntro() {
+  resultLine = ''
+  world.lighthouse.setHighlight(false)
   handle(run.start())
   introT = 0
   rig.setVisible(true)
@@ -245,9 +249,9 @@ function fightStep(dt: number) {
   for (const ev of events) onBrain(ev)
   if (qa) qaStep()
   rig.update(dt, brain)
-  attacks.huntMark(brain.huntMark, brain.state === 'huntLock')
+  attacks.huntMark(brain.huntMark, brain.state === 'huntLock' || brain.state === 'huntDive')
   attacks.update(dt)
-  if (beamOn) world.lighthouse.aimBeamAt(brain.state === 'pinned' || brain.state === 'toBeam' ? Vector3.create(brain.pos.x, brain.pos.y, brain.pos.z) : null)
+  if (beamOn) world.lighthouse.aimBeamAt(brain.state === 'pinned' || brain.state === 'toBeam' ? (brain.pos as Vector3) : null)
 
   // wingbeats
   flapSfxT -= dt
@@ -259,7 +263,7 @@ function fightStep(dt: number) {
   // flares
   rig.eyespots(eyeL, eyeR)
   rig.core(core)
-  if (player.takeThrow() && run.mode === 'fight' && flares.ready()) {
+  if (run.mode === 'fight' && flares.ready() && player.takeThrow()) {
     player.hand(hand)
     player.aim(brain.exposed ? candidates : [], aimAt)
     if (flares.throw(hand, aimAt)) sfx('flare_throw', undefined, 1, 0.9 + rand() * 0.2)
@@ -425,7 +429,6 @@ function interactions(dt: number) {
 }
 
 function prompts(dt: number) {
-  ui.hitPop = Math.max(0, ui.hitPop - dt)
   ui.hint = ''
   ui.prompt = ''
   ui.promptKey = ''
@@ -571,6 +574,7 @@ function onRespawn(p: Phase) {
 
 function onDawn() {
   dawnT = 0
+  world.lighthouse.setHighlight(false)
   ui.show = false
   player.inputEnabled = false
   attacks.clear()
@@ -648,6 +652,7 @@ function banner(text: string, seconds: number) {
 }
 
 function fadeUi(dt: number) {
+  ui.hitPop = Math.max(0, ui.hitPop - dt)
   ui.hurt = Math.max(0, ui.hurt - dt * 2.2)
   ui.white = Math.max(0, ui.white - dt * 0.6)
   if (bannerLen > 0) {

@@ -41,7 +41,11 @@ export function initServer() {
     if (acc < 2) return
     acc = 0
     try {
-      Heartbeat.getMutable(beatEntity).at = Date.now()
+      const now = Date.now()
+      Heartbeat.getMutable(beatEntity).at = now
+      // forget abandoned attempts and expired cool-downs
+      for (const [k, r] of runsLive) if (now - r.start > MAX_RUN_DS * 100) runsLive.delete(k)
+      for (const [k, t] of lastWin) if (now - t > 60_000) lastWin.delete(k)
     } catch (e) {
       log('heartbeat failed', e)
     }

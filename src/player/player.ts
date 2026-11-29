@@ -33,7 +33,7 @@ export class PlayerCtl {
   private lanternGlow: Entity
   private lanternLight: Entity
   private holdE = false
-  private throwQueued = false
+  private throwQueuedAt = 0
   inputEnabled = false
 
   constructor() {
@@ -87,8 +87,8 @@ export class PlayerCtl {
     if (!this.inputEnabled) return
     // desktop: a click on a free cursor only grabs the mouse; on mobile every tap throws
     const locked = isMobile() || (PointerLock.getOrNull(engine.CameraEntity)?.isPointerLocked ?? false)
-    if (inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) this.throwQueued = true
-    if (locked && inputSystem.isTriggered(InputAction.IA_POINTER, PointerEventType.PET_DOWN)) this.throwQueued = true
+    if (inputSystem.isTriggered(InputAction.IA_SECONDARY, PointerEventType.PET_DOWN)) this.throwQueuedAt = Date.now()
+    if (locked && inputSystem.isTriggered(InputAction.IA_POINTER, PointerEventType.PET_DOWN)) this.throwQueuedAt = Date.now()
   }
 
   /** Grab the mouse so the first click already throws (desktop only). */
@@ -101,10 +101,10 @@ export class PlayerCtl {
     return this.holdE
   }
 
-  /** Consume a pending throw request. */
+  /** Consume a pending throw request (buffered for a quarter second, so clicks during cooldown still land). */
   takeThrow(): boolean {
-    const t = this.throwQueued
-    this.throwQueued = false
+    const t = this.throwQueuedAt > 0 && Date.now() - this.throwQueuedAt < 250
+    this.throwQueuedAt = 0
     return t
   }
 

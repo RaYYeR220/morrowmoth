@@ -96,7 +96,7 @@ class Emitter {
 
 const pool: Emitter[] = []
 
-export function initBursts(n = 3) {
+export function initBursts(n = 4) {
   for (let i = 0; i < n; i++) pool.push(new Emitter())
   engine.addSystem((dt) => {
     for (const em of pool) if (em.busy > 0) em.busy -= dt

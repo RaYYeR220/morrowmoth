@@ -1,6 +1,6 @@
 import { Phase } from './clock'
 import { ARENA, LURE, MOTH } from './tuning'
-import { V3, dampV, moveToward, v3, vcopy, vdist, vdistXZ, vset, yawTo, angleDiffDeg } from './vec'
+import { V3, dampV, moveToward, v3, vcopy, vdist, vdistXZ, vset, yawTo, angleDiffDeg, wrapDeg } from './vec'
 
 // The moth's mind, engine-free. The engine feeds it a world snapshot each frame,
 // applies `pos` / `yaw` / `flap` to the rig and reacts to the events it emits.
@@ -280,7 +280,8 @@ export class MothBrain {
     vset(this.goal, p.x + Math.sin(this.t * 0.7) * 5, MOTH.orbitHeight + 1, p.z + Math.cos(this.t * 0.7) * 5)
     dampV(this.pos, this.goal, 1.2, dt)
     this.faceAlong(dt, p, 1.5)
-    this.huntMark = vcopy(p)
+    if (!this.huntMark) this.huntMark = v3()
+    vset(this.huntMark, p.x, p.y, p.z)
     if (this.t >= MOTH.huntTrack) {
       // every third hunt, rain dust instead of diving (keeps the player moving)
       if (this.huntsSinceDust >= 2 && w.rand() < 0.5) {
@@ -395,7 +396,7 @@ export class MothBrain {
     if (vdistXZ(this.pos, target) < 0.3) return
     const want = yawTo(this.pos, target)
     const d = angleDiffDeg(this.yaw, want)
-    this.yaw += d * (1 - Math.exp(-rate * 2.2 * dt))
+    this.yaw = wrapDeg(this.yaw + d * (1 - Math.exp(-rate * 2.2 * dt)))
   }
 
   private go(next: MothState) {

@@ -39,9 +39,14 @@ export function yawTo(a: V3, b: V3): number {
   return (Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI
 }
 
+/** Shortest signed difference b - a in degrees, in (-180, 180]. Safe for any input range. */
 export function angleDiffDeg(a: number, b: number): number {
-  let d = ((b - a + 540) % 360) - 180
-  return d
+  return ((((b - a) % 360) + 540) % 360) - 180
+}
+
+/** Wrap an angle into (-180, 180]. */
+export function wrapDeg(a: number): number {
+  return ((((a + 180) % 360) + 360) % 360) - 180
 }
 
 /** Mulberry32 — deterministic RNG for tests and replays. */
